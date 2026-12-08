@@ -266,10 +266,15 @@ button:disabled { opacity: .55; cursor: default; }
 
 .ticket:hover { border-color: var(--gold-dim); }
 
-.poster, .poster-art, img.poster {
+.poster,
+.poster-art,
+img.poster {
   width: 112px;
-  min-height: 168px;
+  height: 100%;
+  min-height: 100%;
   object-fit: cover;
+  object-position: center;
+  flex-shrink: 0;
   display: block;
 }
 
@@ -576,4 +581,14 @@ button:disabled { opacity: .55; cursor: default; }
 @media (max-width: 26rem) {
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .span-2 { grid-column: span 1; }
+}
+
+@media (max-width: 36rem) {
+  .poster,
+  .poster-art,
+  img.poster {
+    width: 84px;
+    height: 100%;
+    min-height: 100%;
+  }
 }
