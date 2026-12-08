@@ -547,12 +547,17 @@ export default function App() {
                 </p>
 
                 <div className="ticket-actions">
-                  <button onClick={() => toggleExpand(row.id)}>
-                    {expandedId === row.id ? 'Hide reviews' : row.reviewCount === 0 ? 'Write the first review' : 'Read and write reviews'}
-                  </button>
-                  <button className="link-button" onClick={() => handleSetPoster(row)}>
-                    {row.posterUrl ? 'Change poster' : 'Add poster'}
-                  </button>
+                  <div className="review-actions">
+                    <button
+                      className={`review-btn review-btn-show${expandedId === row.id ? ' is-active' : ''}`}
+                      onClick={() => toggleExpand(row.id)}
+                    >
+                      {expandedId === row.id ? 'Hide reviews' : row.reviewCount === 0 ? 'Write the first review' : 'Read and write reviews'}
+                    </button>
+                    <button className="review-btn compact-btn" onClick={() => handleSetPoster(row)}>
+                      {row.posterUrl ? 'Change poster' : 'Add poster'}
+                    </button>
+                  </div>
                   <button className="link-button" onClick={() => handleDeleteMedia(row)}>
                     Delete
                   </button>
@@ -639,7 +644,7 @@ export default function App() {
                       onChange={(event) => setReviewForm({ ...reviewForm, watchedAt: event.target.value })}
                     />
 
-                    <button type="submit" disabled={savingReview}>
+                    <button className="review-btn review-btn-write" type="submit" disabled={savingReview}>
                       {savingReview ? 'Posting...' : 'Post review'}
                     </button>
                   </form>
