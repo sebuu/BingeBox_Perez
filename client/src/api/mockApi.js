@@ -3,10 +3,15 @@
 // Same function names, same return types, same shape of failure as
 // httpApi.js, so your components cannot tell the difference. Data lives in
 // the visitor's own browser and goes no further.
+//
+// Titles come back with the same review statistics the server computes in
+// SQL (reviewCount, freshCount, ratingSum, avgRating), so the card and the
+// summary behave identically in both modes.
 
 import seed from './seed.json'
 
 const KEY = 'final-project:bingebox'
+const FRESH_AT = 4
 
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -32,6 +37,23 @@ function uid(prefix) {
   return `${prefix}${Date.now()}${Math.floor(Math.random() * 1000)}`
 }
 
+// Adds the statistics the server would have computed for this title.
+function withStats(media, reviews) {
+  const mine = reviews.filter((r) => String(r.mediaId) === String(media.id))
+  const ratingSum = mine.reduce((sum, r) => sum + r.rating, 0)
+  return {
+    id: media.id,
+    title: media.title,
+    type: media.type,
+    status: media.status,
+    posterUrl: media.posterUrl || '',
+    reviewCount: mine.length,
+    freshCount: mine.filter((r) => r.rating >= FRESH_AT).length,
+    ratingSum,
+    avgRating: mine.length ? Math.round((ratingSum / mine.length) * 10) / 10 : null,
+  }
+}
+
 // ---- media ----
 
 export async function listMedia({ status, type } = {}) {
@@ -39,14 +61,17 @@ export async function listMedia({ status, type } = {}) {
   const store = read()
   return store.media
     .filter((m) => (!status || m.status === status) && (!type || m.type === type))
-    .sort((a, b) => Number(b.id) - Number(a.id))
+    .slice()
+    .reverse() // createMedia appends, so reversed is newest first, as on the server
+    .map((m) => withStats(m, store.reviews))
 }
 
 export async function getMedia(id) {
   await delay()
-  const found = read().media.find((m) => String(m.id) === String(id))
+  const store = read()
+  const found = store.media.find((m) => String(m.id) === String(id))
   if (!found) throw new Error('Not found')
-  return found
+  return withStats(found, store.reviews)
 }
 
 export async function createMedia(input) {
@@ -61,7 +86,7 @@ export async function createMedia(input) {
   }
   store.media.push(created)
   write(store)
-  return created
+  return withStats(created, store.reviews)
 }
 
 export async function updateMedia(id, input) {
@@ -69,9 +94,19 @@ export async function updateMedia(id, input) {
   const store = read()
   const index = store.media.findIndex((m) => String(m.id) === String(id))
   if (index === -1) throw new Error('Not found')
-  store.media[index] = { ...store.media[index], ...input }
+
+  // Only the four editable fields are stored. Statistics are always worked
+  // out from the reviews, never saved, so they cannot go stale.
+  const current = store.media[index]
+  store.media[index] = {
+    id: current.id,
+    title: input.title ?? current.title,
+    type: input.type ?? current.type,
+    status: input.status ?? current.status,
+    posterUrl: input.posterUrl ?? current.posterUrl,
+  }
   write(store)
-  return store.media[index]
+  return withStats(store.media[index], store.reviews)
 }
 
 export async function deleteMedia(id) {
