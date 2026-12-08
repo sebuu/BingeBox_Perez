@@ -1,10 +1,10 @@
 {
   "media": [
-    { "id": "1", "title": "The Bear", "type": "tv", "status": "watching", "posterUrl": "https://via.placeholder.com/200x300?text=The+Bear" },
-    { "id": "2", "title": "Dune: Part Two", "type": "movie", "status": "completed", "posterUrl": "https://via.placeholder.com/200x300?text=Dune+2" },
-    { "id": "3", "title": "Severance", "type": "tv", "status": "completed", "posterUrl": "https://via.placeholder.com/200x300?text=Severance" },
-    { "id": "4", "title": "Poor Things", "type": "movie", "status": "planned", "posterUrl": "https://via.placeholder.com/200x300?text=Poor+Things" },
-    { "id": "5", "title": "The Idea of You", "type": "movie", "status": "dropped", "posterUrl": "https://via.placeholder.com/200x300?text=The+Idea+of+You" }
+    { "id": "1", "title": "The Bear", "type": "tv", "status": "watching", "posterUrl": "" },
+    { "id": "2", "title": "Dune: Part Two", "type": "movie", "status": "completed", "posterUrl": "" },
+    { "id": "3", "title": "Severance", "type": "tv", "status": "completed", "posterUrl": "" },
+    { "id": "4", "title": "Poor Things", "type": "movie", "status": "planned", "posterUrl": "" },
+    { "id": "5", "title": "The Idea of You", "type": "movie", "status": "dropped", "posterUrl": "" }
   ],
   "reviews": [
     { "id": "r1", "mediaId": "2", "rating": 5, "thoughts": "Villeneuve sticks the landing. Best sequel in years.", "watchedAt": "2026-08-14" },
