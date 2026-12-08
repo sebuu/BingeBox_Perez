@@ -3,6 +3,7 @@ import {
   listMedia,
   getMedia,
   createMedia,
+  updateMedia,
   deleteMedia,
   listReviews,
   createReview,
@@ -238,6 +239,38 @@ export default function App() {
       setError(caught)
     } finally {
       setSavingTitle(false)
+    }
+  }
+
+  // Prompts for an image URL and saves it on an existing title. This is a
+  // plain window.prompt rather than a form, since it is a quick one-field
+  // change, not a new entry.
+  async function handleSetPoster(row) {
+    const url = window.prompt(
+      'Poster image URL (must start with http:// or https://, or leave empty to remove it)',
+      row.posterUrl || ''
+    )
+    if (url === null) return // cancelled
+
+    const trimmed = url.trim()
+    if (trimmed && !/^https?:\/\//.test(trimmed)) {
+      setError(new Error('Poster URL must start with http:// or https://'))
+      return
+    }
+
+    const previous = rows
+    try {
+      const updated = await updateMedia(row.id, {
+        title: row.title,
+        type: row.type,
+        year: row.year,
+        synopsis: row.synopsis,
+        posterUrl: trimmed,
+      })
+      setRows((current) => current.map((item) => (item.id === row.id ? updated : item)))
+    } catch (caught) {
+      setRows(previous)
+      setError(caught)
     }
   }
 
@@ -520,6 +553,9 @@ export default function App() {
                 <div className="ticket-actions">
                   <button onClick={() => toggleExpand(row.id)}>
                     {expandedId === row.id ? 'Hide reviews' : row.reviewCount === 0 ? 'Write the first review' : 'Read and write reviews'}
+                  </button>
+                  <button className="link-button" onClick={() => handleSetPoster(row)}>
+                    {row.posterUrl ? 'Change poster' : 'Add poster'}
                   </button>
                   <button className="link-button" onClick={() => handleDeleteMedia(row)}>
                     Delete

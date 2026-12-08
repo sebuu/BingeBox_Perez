@@ -207,12 +207,13 @@ const port = process.env.PORT || 3000
 // The database is brought up to date before the server accepts any requests.
 // If that fails, the server stops with the reason in the log, rather than
 // starting and returning errors for every request.
+
 async function start() {
   try {
     await migrate()
     console.log('Database schema is up to date')
   } catch (error) {
-    console.error('Database setup failed:', error.message)
+    console.error('Database setup failed:', error)
     console.error('Check that DATABASE_URL is correct and the database is reachable.')
     process.exit(1)
   }
