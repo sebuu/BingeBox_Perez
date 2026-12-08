@@ -2,9 +2,9 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: .45rem .65rem;
+  gap: .55rem .75rem;
   margin-top: auto;
-  padding-top: .45rem;
+  padding-top: .5rem;
   align-items: center;
 }
 
@@ -19,56 +19,20 @@
   gap: .45rem;
 }
 
-/* ---- Mini Cinema Ticket-Stub Buttons ---- */
-
 .review-btn {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .3rem;
-  padding: .28rem .78rem;
-  border-radius: .22rem;
-  font-size: .74rem;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  line-height: 1.2;
-  border: 1px solid var(--line);
-  background: var(--card-2);
+  gap: .35rem;
+  padding: .42rem .8rem;
+  border-radius: .45rem;
+  font-size: .82rem;
+  font-weight: 600;
+  letter-spacing: .01em;
+  background: rgba(255, 255, 255, .04);
   color: var(--fg);
-  overflow: hidden;
-  transition: transform .12s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
-}
-
-/* Semicircular ticket punch-holes on the left and right edges */
-.review-btn::before,
-.review-btn::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--card);
-  border: 1px solid currentColor;
-  transform: translateY(-50%);
-  pointer-events: none;
-  opacity: .55;
-}
-
-.review-btn::before {
-  left: -5px;
-}
-
-.review-btn::after {
-  right: -5px;
-}
-
-/* Adjust punch-hole fill when inside the expanded reviews panel */
-.reviews-panel .review-btn::before,
-.reviews-panel .review-btn::after {
-  background: var(--card-2);
+  border: 1px solid var(--line);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .12s ease, box-shadow .15s ease;
 }
 
 .review-btn:hover {
@@ -80,38 +44,91 @@
 }
 
 .review-btn-show {
-  border-color: rgba(232, 181, 74, .45);
+  border-color: rgba(232, 181, 74, .38);
   color: var(--gold);
-  background:
-    linear-gradient(90deg, transparent 6px, rgba(232, 181, 74, .09) 6px, rgba(232, 181, 74, .09) calc(100% - 6px), transparent calc(100% - 6px));
-  box-shadow: inset 0 0 0 1px rgba(232, 181, 74, .12);
+  background: rgba(232, 181, 74, .07);
 }
 
 .review-btn-show:hover,
 .review-btn-show.is-active {
-  background: rgba(232, 181, 74, .2);
+  background: rgba(232, 181, 74, .18);
   border-color: var(--gold);
-  color: #ffe094;
-  box-shadow: 0 2px 8px rgba(232, 181, 74, .18);
+  color: #f8d078;
+  box-shadow: 0 2px 10px rgba(232, 181, 74, .16);
 }
 
 .review-btn-write {
-  border-color: rgba(164, 119, 224, .5);
+  border-color: rgba(164, 119, 224, .42);
   color: #dfd0fa;
-  background:
-    linear-gradient(90deg, transparent 6px, rgba(164, 119, 224, .12) 6px, rgba(164, 119, 224, .12) calc(100% - 6px), transparent calc(100% - 6px));
-  box-shadow: inset 0 0 0 1px rgba(164, 119, 224, .14);
+  background: rgba(164, 119, 224, .09);
 }
 
 .review-btn-write:hover,
 .review-btn-write.is-active {
-  background: rgba(164, 119, 224, .25);
+  background: rgba(164, 119, 224, .22);
   border-color: var(--velvet);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(164, 119, 224, .22);
+  box-shadow: 0 2px 10px rgba(164, 119, 224, .18);
 }
 
 .compact-btn {
-  padding: .24rem .68rem;
-  font-size: .7rem;
+  padding: .34rem .68rem;
+  font-size: .78rem;
+}
+
+.ticket-secondary-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-left: auto;
+}
+
+.action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .42rem .75rem;
+  margin-top: 0;
+  border-radius: .45rem;
+  font-size: .82rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, .04);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .12s ease;
+}
+
+.action-pill:hover {
+  background: rgba(232, 181, 74, .12);
+  border-color: var(--gold-dim);
+  color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.action-pill-danger:hover {
+  background: rgba(239, 106, 79, .14);
+  border-color: rgba(239, 106, 79, .55);
+  color: #ff9a85;
+}
+
+.small-pill {
+  padding: .25rem .6rem;
+  font-size: .78rem;
+  margin-top: .45rem;
+}
+
+.reviews-panel {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 1.05rem 1.15rem 1.25rem;
+  border-top: 1px dashed var(--line);
+  background: var(--card-2);
+}
+
+.reviews-panel-read {
+  border-top-color: rgba(232, 181, 74, .35);
+}
+
+.reviews-panel-write {
+  border-top-color: rgba(164, 119, 224, .4);
 }
