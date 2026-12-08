@@ -16,9 +16,6 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
 app.use(cors({ origin: allowedOrigins }))
 app.use(express.json({ limit: '100kb' }))
 
-// A friendly landing message. This is an API with no homepage of its own --
-// the React client is what actually calls these routes -- but a plain 404
-// here reads as broken to anyone who clicks the link by hand.
 app.get('/', (request, response) => {
   response.json({
     message: 'BingeBox API is running.',
@@ -41,44 +38,60 @@ app.get('/readyz', async (request, response) => {
 })
 
 // ---- validation ----
+// Every field is checked here, on the server. The browser checks are for
+// comfort; these are the ones that count, because anyone can send a request.
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '')
 
 function validateMedia(body) {
   const errors = []
-  const title = typeof body.title === 'string' ? body.title.trim() : ''
+  const title = text(body.title)
   const type = body.type
-  const status = body.status || 'planned'
-  const posterUrl = typeof body.posterUrl === 'string' ? body.posterUrl.trim() : ''
+  const synopsis = text(body.synopsis)
+  const posterUrl = text(body.posterUrl)
+  const year = body.year === '' || body.year == null ? null : Number(body.year)
 
   if (!title) errors.push('title is required')
   if (title.length > 200) errors.push('title must be 200 characters or fewer')
   if (!['movie', 'tv'].includes(type)) errors.push('type must be "movie" or "tv"')
-  if (!['planned', 'watching', 'completed', 'dropped'].includes(status)) {
-    errors.push('status must be planned, watching, completed, or dropped')
+  if (year !== null && (!Number.isInteger(year) || year < 1888 || year > 2100)) {
+    errors.push('year must be between 1888 and 2100, or left empty')
+  }
+  if (synopsis.length > 500) errors.push('synopsis must be 500 characters or fewer')
+  if (posterUrl && !/^https?:\/\//.test(posterUrl)) {
+    errors.push('poster URL must start with http:// or https://')
   }
 
-  return { errors, value: { title, type, status, posterUrl } }
+  return { errors, value: { title, type, year, synopsis, posterUrl } }
 }
 
 function validateReview(body) {
   const errors = []
+  const reviewerName = text(body.reviewerName)
   const rating = Number(body.rating)
-  const thoughts = typeof body.thoughts === 'string' ? body.thoughts.trim() : ''
+  const thoughts = text(body.thoughts)
   const watchedAt = body.watchedAt || null
 
+  if (!reviewerName) errors.push('your name is required')
+  if (reviewerName.length > 40) errors.push('your name must be 40 characters or fewer')
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     errors.push('rating must be a whole number from 1 to 5')
   }
   if (thoughts.length > 2000) errors.push('thoughts must be 2000 characters or fewer')
 
-  return { errors, value: { rating, thoughts, watchedAt } }
+  return { errors, value: { reviewerName, rating, thoughts, watchedAt } }
 }
+
+// Postgres reports a unique-index clash with code 23505. That is how a
+// duplicate title is caught, even if two people add it at the same moment.
+const isDuplicate = (error) => error?.code === '23505'
+const DUPLICATE_MESSAGE = 'That title is already in BingeBox'
 
 // ---- media routes ----
 
 app.get('/api/media', async (request, response, next) => {
   try {
-    const { status, type } = request.query
-    response.json(await media.getAll(pool, { status, type }))
+    response.json(await media.getAll(pool, { type: request.query.type }))
   } catch (error) {
     next(error)
   }
@@ -101,6 +114,7 @@ app.post('/api/media', async (request, response, next) => {
   try {
     response.status(201).json(await media.create(pool, value))
   } catch (error) {
+    if (isDuplicate(error)) return response.status(409).json({ error: DUPLICATE_MESSAGE })
     next(error)
   }
 })
@@ -114,6 +128,7 @@ app.put('/api/media/:id', async (request, response, next) => {
     if (!row) return response.status(404).json({ error: 'Not found' })
     response.json(row)
   } catch (error) {
+    if (isDuplicate(error)) return response.status(409).json({ error: DUPLICATE_MESSAGE })
     next(error)
   }
 })
@@ -128,7 +143,7 @@ app.delete('/api/media/:id', async (request, response, next) => {
   }
 })
 
-// ---- review routes (nested under a media item) ----
+// ---- review routes (nested under a title) ----
 
 app.get('/api/media/:mediaId/reviews', async (request, response, next) => {
   try {

@@ -1,14 +1,21 @@
 {
   "media": [
-    { "id": "1", "title": "The Bear", "type": "tv", "status": "watching", "posterUrl": "" },
-    { "id": "2", "title": "Dune: Part Two", "type": "movie", "status": "completed", "posterUrl": "" },
-    { "id": "3", "title": "Severance", "type": "tv", "status": "completed", "posterUrl": "" },
-    { "id": "4", "title": "Poor Things", "type": "movie", "status": "planned", "posterUrl": "" },
-    { "id": "5", "title": "The Idea of You", "type": "movie", "status": "dropped", "posterUrl": "" }
+    { "id": "1", "title": "The Bear", "type": "tv", "year": 2022, "synopsis": "A fine-dining chef returns to Chicago to run his late brother's sandwich shop.", "posterUrl": "" },
+    { "id": "2", "title": "Dune: Part Two", "type": "movie", "year": 2024, "synopsis": "Paul Atreides joins the Fremen and sets out on a path toward revenge and destiny.", "posterUrl": "" },
+    { "id": "3", "title": "Severance", "type": "tv", "year": 2022, "synopsis": "Office workers undergo a procedure that splits their work memories from their home lives.", "posterUrl": "" },
+    { "id": "4", "title": "Poor Things", "type": "movie", "year": 2023, "synopsis": "A woman brought back to life by a surgeon sets out to see the world on her own terms.", "posterUrl": "" },
+    { "id": "5", "title": "The Idea of You", "type": "movie", "year": 2024, "synopsis": "A single mother begins a relationship with a young pop star.", "posterUrl": "" }
   ],
   "reviews": [
-    { "id": "r1", "mediaId": "2", "rating": 5, "thoughts": "Villeneuve sticks the landing. Best sequel in years.", "watchedAt": "2026-08-14" },
-    { "id": "r2", "mediaId": "3", "rating": 4, "thoughts": "First watch: the twist episode wrecked me.", "watchedAt": "2026-06-20" },
-    { "id": "r3", "mediaId": "3", "rating": 5, "thoughts": "Rewatch after season 2 dropped -- holds up even better.", "watchedAt": "2026-09-19" }
+    { "id": "r1", "mediaId": "1", "reviewerName": "Priya", "rating": 5, "thoughts": "Tense, funny, and it hurts in the right places.", "watchedAt": "2026-11-08" },
+    { "id": "r2", "mediaId": "1", "reviewerName": "Jordan", "rating": 4, "thoughts": "Season one is a lot of yelling, but the kitchen scenes are great.", "watchedAt": "2026-11-26" },
+    { "id": "r3", "mediaId": "1", "reviewerName": "Sam", "rating": 3, "thoughts": "Not for me. The stress is relentless.", "watchedAt": "2026-12-04" },
+    { "id": "r4", "mediaId": "2", "reviewerName": "Maya", "rating": 5, "thoughts": "Villeneuve sticks the landing. Best sequel in years.", "watchedAt": "2026-11-18" },
+    { "id": "r5", "mediaId": "2", "reviewerName": "Leo", "rating": 4, "thoughts": "Gorgeous, a little long, worth the cinema seat.", "watchedAt": "2026-11-30" },
+    { "id": "r6", "mediaId": "3", "reviewerName": "Jordan", "rating": 4, "thoughts": "The twist episode wrecked me.", "watchedAt": "2026-10-09" },
+    { "id": "r7", "mediaId": "3", "reviewerName": "Sam", "rating": 5, "thoughts": "Rewatched after season two. It holds up even better.", "watchedAt": "2026-12-05" },
+    { "id": "r8", "mediaId": "4", "reviewerName": "Leo", "rating": 2, "thoughts": "Strange for the sake of strange.", "watchedAt": "2026-11-23" },
+    { "id": "r9", "mediaId": "5", "reviewerName": "Maya", "rating": 2, "thoughts": "The chemistry is there, the script is not.", "watchedAt": "2026-11-13" },
+    { "id": "r10", "mediaId": "5", "reviewerName": "Priya", "rating": 3, "thoughts": "Fine as a summer watch.", "watchedAt": "2026-12-03" }
   ]
 }

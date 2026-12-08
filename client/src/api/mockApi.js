@@ -5,12 +5,15 @@
 // the visitor's own browser and goes no further.
 //
 // Titles come back with the same review statistics the server computes in
-// SQL (reviewCount, freshCount, ratingSum, avgRating), so the card and the
-// summary behave identically in both modes.
+// SQL, and the same duplicate and validation rules, so the page behaves the
+// same in both modes.
 
 import seed from './seed.json'
 
-const KEY = 'final-project:bingebox'
+// The key carries a version number. The first version of this app stored
+// data in a different shape, and a new key means a clean start for everyone
+// instead of a half-upgraded library.
+const KEY = 'final-project:bingebox:v2'
 const FRESH_AT = 4
 
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -37,6 +40,22 @@ function uid(prefix) {
   return `${prefix}${Date.now()}${Math.floor(Math.random() * 1000)}`
 }
 
+function isDuplicate(store, title, type, exceptId) {
+  const wanted = title.toLowerCase()
+  return store.media.some(
+    (m) =>
+      String(m.id) !== String(exceptId) &&
+      m.type === type &&
+      m.title.toLowerCase() === wanted
+  )
+}
+
+function checkDuplicate(store, title, type, exceptId) {
+  if (isDuplicate(store, title, type, exceptId)) {
+    throw new Error('That title is already in BingeBox')
+  }
+}
+
 // Adds the statistics the server would have computed for this title.
 function withStats(media, reviews) {
   const mine = reviews.filter((r) => String(r.mediaId) === String(media.id))
@@ -45,7 +64,8 @@ function withStats(media, reviews) {
     id: media.id,
     title: media.title,
     type: media.type,
-    status: media.status,
+    year: media.year ?? null,
+    synopsis: media.synopsis ?? '',
     posterUrl: media.posterUrl || '',
     reviewCount: mine.length,
     freshCount: mine.filter((r) => r.rating >= FRESH_AT).length,
@@ -56,11 +76,11 @@ function withStats(media, reviews) {
 
 // ---- media ----
 
-export async function listMedia({ status, type } = {}) {
+export async function listMedia({ type } = {}) {
   await delay()
   const store = read()
   return store.media
-    .filter((m) => (!status || m.status === status) && (!type || m.type === type))
+    .filter((m) => !type || m.type === type)
     .slice()
     .reverse() // createMedia appends, so reversed is newest first, as on the server
     .map((m) => withStats(m, store.reviews))
@@ -77,11 +97,13 @@ export async function getMedia(id) {
 export async function createMedia(input) {
   await delay()
   const store = read()
+  checkDuplicate(store, input.title, input.type)
   const created = {
     id: uid('m'),
     title: input.title,
     type: input.type,
-    status: input.status || 'planned',
+    year: input.year ?? null,
+    synopsis: input.synopsis || '',
     posterUrl: input.posterUrl || '',
   }
   store.media.push(created)
@@ -95,18 +117,19 @@ export async function updateMedia(id, input) {
   const index = store.media.findIndex((m) => String(m.id) === String(id))
   if (index === -1) throw new Error('Not found')
 
-  // Only the four editable fields are stored. Statistics are always worked
-  // out from the reviews, never saved, so they cannot go stale.
   const current = store.media[index]
-  store.media[index] = {
+  const next = {
     id: current.id,
     title: input.title ?? current.title,
     type: input.type ?? current.type,
-    status: input.status ?? current.status,
-    posterUrl: input.posterUrl ?? current.posterUrl,
+    year: input.year !== undefined ? input.year : current.year ?? null,
+    synopsis: input.synopsis ?? current.synopsis ?? '',
+    posterUrl: input.posterUrl ?? current.posterUrl ?? '',
   }
+  checkDuplicate(store, next.title, next.type, id)
+  store.media[index] = next
   write(store)
-  return withStats(store.media[index], store.reviews)
+  return withStats(next, store.reviews)
 }
 
 export async function deleteMedia(id) {
@@ -117,7 +140,7 @@ export async function deleteMedia(id) {
   write(store)
 }
 
-// ---- reviews (a media item can have many, for rewatches) ----
+// ---- reviews (many people, and many watches each) ----
 
 export async function listReviews(mediaId) {
   await delay()
@@ -132,6 +155,7 @@ export async function createReview(mediaId, input) {
   const created = {
     id: uid('r'),
     mediaId: String(mediaId),
+    reviewerName: input.reviewerName,
     rating: input.rating,
     thoughts: input.thoughts || '',
     watchedAt: input.watchedAt || new Date().toISOString().slice(0, 10),

@@ -3,7 +3,6 @@ import {
   listMedia,
   getMedia,
   createMedia,
-  updateMedia,
   deleteMedia,
   listReviews,
   createReview,
@@ -11,117 +10,154 @@ import {
 } from './api'
 import DemoNotice from './components/DemoNotice.jsx'
 
-// Four states, not two: loading, ready, empty and error each look different,
-// because "nothing here yet" and "we could not find out" are different
-// situations and must not read the same way to the person using this.
+// BingeBox is shared: anyone can add a title and review it under their own
+// name. There are no accounts, so the name a person types is their only
+// identity. It is remembered in their own browser so they do not retype it.
 //
-// The whole library is loaded once. Search, filters, sorting and the summary
-// at the top are all worked out here, in the browser, from that one list.
-// The summary therefore always describes the whole library, not whichever
-// filter happens to be on.
+// Loading, empty, no-match and error are four different screens, because
+// "nothing here yet" and "we could not find out" must not read the same way.
+//
+// Search, filters and sorting run in the browser over one list loaded once.
 
-const EMPTY_MEDIA_FORM = { title: '', type: 'movie', status: 'planned', posterUrl: '' }
+const FRESH_AT = 4          // a review of 4 or 5 stars counts as fresh
+const FRESH_CUTOFF = 60     // a title is Fresh when at least 60% of its reviews are fresh
+const NAME_KEY = 'bingebox:reviewer-name'
+
+const EMPTY_TITLE_FORM = { title: '', type: 'movie', year: '', synopsis: '', posterUrl: '' }
 const EMPTY_REVIEW_FORM = { rating: 5, thoughts: '', watchedAt: '' }
 
-const STATUS_LABELS = {
-  planned: 'Planned',
-  watching: 'Watching',
-  completed: 'Completed',
-  dropped: 'Dropped',
-}
-
 const SORT_LABELS = {
-  newest: 'Newest first',
-  title: 'Title, A to Z',
-  rating: 'Highest rated',
-  watches: 'Most watched',
+  newest: 'Newest',
+  fresh: 'Most fresh',
+  rated: 'Highest average',
+  reviewed: 'Most reviewed',
+  title: 'A to Z',
 }
 
-// A review of 4 stars or more counts as "fresh", the same rule the server
-// uses when it counts freshCount. A title is shown as fresh when at least 60%
-// of its reviews are fresh, the same cut-off the film sites use.
-const FRESH_AT = 4
-const FRESH_CUTOFF_PERCENT = 60
+const RATING_WORDS = {
+  5: 'Loved it',
+  4: 'Really liked it',
+  3: 'It was fine',
+  2: 'Not for me',
+  1: 'Hated it',
+}
 
 function freshPercent(row) {
   if (!row.reviewCount) return null
   return Math.round((row.freshCount / row.reviewCount) * 100)
 }
 
+function hueFor(text) {
+  let hash = 0
+  for (const character of text) hash = (hash * 31 + character.charCodeAt(0)) % 360
+  return hash
+}
+
+function readSavedName() {
+  try {
+    return localStorage.getItem(NAME_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function saveName(name) {
+  try {
+    localStorage.setItem(NAME_KEY, name)
+  } catch {
+    // Private browsing can refuse storage. The name still works for this post.
+  }
+}
+
 function Stars({ rating }) {
   return (
-    <span className="review-stars" aria-label={`${rating} out of 5 stars`}>
+    <span className="stars" aria-label={`${rating} out of 5 stars`}>
       {'★'.repeat(rating)}
-      {'☆'.repeat(5 - rating)}
+      <span className="stars-empty">{'★'.repeat(5 - rating)}</span>
     </span>
   )
 }
 
-// The fresh/rotten score for a title. A title with no reviews shows a dashed
-// "No score" rather than a misleading 0%.
-function FreshBadge({ row }) {
+// A poster made from the title itself, so every film has a cover with no
+// image to load. A real poster URL is used when one is given.
+function Poster({ row }) {
+  if (row.posterUrl) {
+    return <img className="poster" src={row.posterUrl} alt="" />
+  }
+  return (
+    <div className="poster poster-art" style={{ '--hue': hueFor(row.title) }} aria-hidden="true">
+      <span className="poster-kind">{row.type === 'tv' ? 'TV series' : 'Film'}</span>
+      <span className="poster-title">{row.title}</span>
+      {row.year && <span className="poster-year">{row.year}</span>}
+    </div>
+  )
+}
+
+// The community score as a ring: the share of reviews that are fresh.
+function ScoreRing({ row }) {
   const percent = freshPercent(row)
 
   if (percent == null) {
-    return <span className="fresh-badge fresh-none">No score</span>
+    return (
+      <div className="ring ring-empty" aria-label="No reviews yet">
+        <span className="ring-empty-text">No score yet</span>
+      </div>
+    )
   }
 
-  const isFresh = percent >= FRESH_CUTOFF_PERCENT
+  const isFresh = percent >= FRESH_CUTOFF
+  const reviewWord = row.reviewCount === 1 ? 'review' : 'reviews'
   return (
-    <span
-      className={`fresh-badge ${isFresh ? 'is-fresh' : 'is-rotten'}`}
-      title={`${row.freshCount} of ${row.reviewCount} reviews rated ${FRESH_AT} stars or more`}
+    <div
+      className={`ring ${isFresh ? 'is-fresh' : 'is-rotten'}`}
+      style={{ '--pct': percent }}
+      role="img"
+      aria-label={`${isFresh ? 'Fresh' : 'Rotten'}: ${percent}% of ${row.reviewCount} ${reviewWord} rated ${FRESH_AT} stars or more`}
     >
-      <span aria-hidden="true">{isFresh ? '🍅' : '🤢'}</span>
-      {percent}%
-      <span className="sr-only">{isFresh ? ' fresh' : ' rotten'}</span>
-    </span>
+      <div className="ring-inner">
+        <span className="ring-icon" aria-hidden="true">{isFresh ? '🍅' : '🤢'}</span>
+        <span className="ring-pct">{percent}%</span>
+      </div>
+    </div>
   )
 }
 
-// Search, status and type filters, then sorting. Pure, so it is easy to read
-// and to check on its own.
-function applyFilters(rows, { query, statusFilter, typeFilter, sortBy }) {
+function applyFilters(rows, { query, typeFilter, sortBy }) {
   const needle = query.trim().toLowerCase()
 
   const matching = rows.filter(
     (row) =>
-      (!statusFilter || row.status === statusFilter) &&
       (!typeFilter || row.type === typeFilter) &&
       (!needle || row.title.toLowerCase().includes(needle))
   )
 
   const sorted = [...matching]
+  const byTitle = (a, b) => a.title.localeCompare(b.title)
+
   if (sortBy === 'title') {
-    sorted.sort((a, b) => a.title.localeCompare(b.title))
-  } else if (sortBy === 'rating') {
-    // Titles with no reviews sink to the bottom, then ties go A to Z.
-    sorted.sort(
-      (a, b) =>
-        (b.avgRating ?? -1) - (a.avgRating ?? -1) || a.title.localeCompare(b.title)
-    )
-  } else if (sortBy === 'watches') {
-    sorted.sort((a, b) => b.reviewCount - a.reviewCount || a.title.localeCompare(b.title))
+    sorted.sort(byTitle)
+  } else if (sortBy === 'fresh') {
+    // Titles with no score go to the bottom.
+    sorted.sort((a, b) => (freshPercent(b) ?? -1) - (freshPercent(a) ?? -1) || byTitle(a, b))
+  } else if (sortBy === 'rated') {
+    sorted.sort((a, b) => (b.avgRating ?? -1) - (a.avgRating ?? -1) || byTitle(a, b))
+  } else if (sortBy === 'reviewed') {
+    sorted.sort((a, b) => b.reviewCount - a.reviewCount || byTitle(a, b))
   }
-  // 'newest' keeps the order the API returned, which is already newest first.
+  // 'newest' keeps the order the API returned, newest first.
   return sorted
 }
 
-// The numbers across the whole library, for the summary strip.
-function librarySummary(rows) {
-  const reviewCount = rows.reduce((sum, row) => sum + row.reviewCount, 0)
-  const freshCount = rows.reduce((sum, row) => sum + row.freshCount, 0)
+// The numbers across everything in BingeBox, for the summary strip.
+function summarize(rows) {
+  const reviews = rows.reduce((sum, row) => sum + row.reviewCount, 0)
+  const fresh = rows.reduce((sum, row) => sum + row.freshCount, 0)
   const ratingSum = rows.reduce((sum, row) => sum + row.ratingSum, 0)
-
   return {
     titles: rows.length,
-    completed: rows.filter((row) => row.status === 'completed').length,
-    watching: rows.filter((row) => row.status === 'watching').length,
-    // The first watch of a title is not a rewatch, so only watches past the first count.
-    rewatches: rows.reduce((sum, row) => sum + Math.max(row.reviewCount - 1, 0), 0),
-    fresh: reviewCount ? Math.round((freshCount / reviewCount) * 100) : null,
-    average: reviewCount ? Math.round((ratingSum / reviewCount) * 10) / 10 : null,
-    reviewCount,
+    reviews,
+    fresh: reviews ? Math.round((fresh / reviews) * 100) : null,
+    average: reviews ? Math.round((ratingSum / reviews) * 10) / 10 : null,
   }
 }
 
@@ -131,21 +167,18 @@ export default function App() {
   const [error, setError] = useState(null)
   const [slow, setSlow] = useState(false)
 
-  // Search, filters and sorting. All applied in the browser.
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [sortBy, setSortBy] = useState('newest')
 
-  // Add-media form
-  const [form, setForm] = useState(EMPTY_MEDIA_FORM)
-  const [saving, setSaving] = useState(false)
+  const [titleForm, setTitleForm] = useState(EMPTY_TITLE_FORM)
+  const [savingTitle, setSavingTitle] = useState(false)
 
-  // Accordion: which media id is expanded, plus that title's reviews.
   const [expandedId, setExpandedId] = useState(null)
   const [reviews, setReviews] = useState([])
   const [reviewsStatus, setReviewsStatus] = useState('ready') // loading | ready | error
   const [reviewForm, setReviewForm] = useState(EMPTY_REVIEW_FORM)
+  const [reviewerName, setReviewerName] = useState(readSavedName)
   const [savingReview, setSavingReview] = useState(false)
 
   async function load() {
@@ -170,13 +203,13 @@ export default function App() {
   }, [])
 
   const visibleRows = useMemo(
-    () => applyFilters(rows, { query, statusFilter, typeFilter, sortBy }),
-    [rows, query, statusFilter, typeFilter, sortBy]
+    () => applyFilters(rows, { query, typeFilter, sortBy }),
+    [rows, query, typeFilter, sortBy]
   )
 
-  const summary = useMemo(() => librarySummary(rows), [rows])
+  const summary = useMemo(() => summarize(rows), [rows])
 
-  // Re-fetch one title after its reviews change, so its score updates in place.
+  // After a review changes, re-fetch that title so its score updates in place.
   async function refreshRow(id) {
     try {
       const fresh = await getMedia(id)
@@ -186,55 +219,37 @@ export default function App() {
     }
   }
 
-  async function handleAddMedia(event) {
+  async function handleAddTitle(event) {
     event.preventDefault()
-    if (!form.title.trim()) return
+    if (!titleForm.title.trim()) return
 
-    setSaving(true)
+    setSavingTitle(true)
     try {
       const created = await createMedia({
-        title: form.title.trim(),
-        type: form.type,
-        status: form.status,
-        posterUrl: form.posterUrl.trim(),
+        title: titleForm.title.trim(),
+        type: titleForm.type,
+        year: titleForm.year ? Number(titleForm.year) : null,
+        synopsis: titleForm.synopsis.trim(),
+        posterUrl: titleForm.posterUrl.trim(),
       })
       setRows((current) => [created, ...current])
-      setForm(EMPTY_MEDIA_FORM)
+      setTitleForm(EMPTY_TITLE_FORM)
     } catch (caught) {
       setError(caught)
     } finally {
-      setSaving(false)
+      setSavingTitle(false)
     }
   }
 
-  // Changes a title's status from its card, without opening anything. It
-  // updates straight away and rolls back if the save fails.
-  async function handleStatusChange(row, nextStatus) {
-    if (nextStatus === row.status) return
-    const previous = rows
-    setRows((current) =>
-      current.map((item) => (item.id === row.id ? { ...item, status: nextStatus } : item))
-    )
-    try {
-      const saved = await updateMedia(row.id, {
-        title: row.title,
-        type: row.type,
-        status: nextStatus,
-        posterUrl: row.posterUrl,
-      })
-      setRows((current) => current.map((item) => (item.id === saved.id ? saved : item)))
-    } catch (caught) {
-      setRows(previous)
-      setError(caught)
-    }
-  }
+  async function handleDeleteMedia(row) {
+    // Anyone can delete anything here, so a second look is worth the click.
+    if (!window.confirm(`Delete "${row.title}" and all of its reviews for everyone?`)) return
 
-  async function handleDeleteMedia(id) {
     const previous = rows
-    setRows(rows.filter((row) => row.id !== id))
-    if (expandedId === id) setExpandedId(null)
+    setRows(rows.filter((item) => item.id !== row.id))
+    if (expandedId === row.id) setExpandedId(null)
     try {
-      await deleteMedia(id)
+      await deleteMedia(row.id)
     } catch (caught) {
       setRows(previous)
       setError(caught)
@@ -260,14 +275,22 @@ export default function App() {
 
   async function handleAddReview(event) {
     event.preventDefault()
+    const name = reviewerName.trim()
+    if (!name) {
+      setError(new Error('Add your name so people know who wrote this review.'))
+      return
+    }
+
     const mediaId = expandedId
     setSavingReview(true)
     try {
       const created = await createReview(mediaId, {
+        reviewerName: name,
         rating: Number(reviewForm.rating),
         thoughts: reviewForm.thoughts.trim(),
         watchedAt: reviewForm.watchedAt || undefined,
       })
+      saveName(name)
       setReviews([created, ...reviews])
       setReviewForm(EMPTY_REVIEW_FORM)
       await refreshRow(mediaId)
@@ -278,12 +301,14 @@ export default function App() {
     }
   }
 
-  async function handleDeleteReview(id) {
+  async function handleDeleteReview(review) {
+    if (!window.confirm(`Delete ${review.reviewerName}'s review?`)) return
+
     const mediaId = expandedId
     const previous = reviews
-    setReviews(reviews.filter((review) => review.id !== id))
+    setReviews(reviews.filter((item) => item.id !== review.id))
     try {
-      await deleteReview(id)
+      await deleteReview(review.id)
       await refreshRow(mediaId)
     } catch (caught) {
       setReviews(previous)
@@ -291,14 +316,16 @@ export default function App() {
     }
   }
 
-  const filtersActive = Boolean(query.trim() || statusFilter || typeFilter)
+  const filtersActive = Boolean(query.trim() || typeFilter)
 
   return (
     <div className="page">
-      <header>
+      <header className="masthead">
+        <div className="marquee" aria-hidden="true"></div>
+        <p className="kicker">Now showing</p>
         <h1>BingeBox</h1>
         <p className="lede">
-          Track what you watch, rate it, and keep your thoughts on rewatches.
+          Add what you have seen, give it a rating, and see what everyone else thinks.
         </p>
       </header>
 
@@ -306,141 +333,132 @@ export default function App() {
 
       {error && (
         <p className="error" role="alert">
-          {error.message} <button onClick={load}>Try again</button>
+          {error.message}{' '}
+          {status === 'error' ? (
+            <button onClick={load}>Try again</button>
+          ) : (
+            <button onClick={() => setError(null)}>Dismiss</button>
+          )}
         </p>
       )}
 
       {status === 'ready' && rows.length > 0 && (
-        <section aria-label="Library summary">
+        <section aria-labelledby="summary-heading" className="summary">
+          <h2 id="summary-heading" className="visually-hidden">Across BingeBox</h2>
           <dl className="stats">
             <div className="stat">
               <dt>Titles</dt>
               <dd>{summary.titles}</dd>
             </div>
             <div className="stat">
-              <dt>Completed</dt>
-              <dd>{summary.completed}</dd>
+              <dt>Reviews</dt>
+              <dd>{summary.reviews}</dd>
             </div>
             <div className="stat">
-              <dt>Watching</dt>
-              <dd>{summary.watching}</dd>
-            </div>
-            <div className="stat">
-              <dt>Fresh</dt>
+              <dt>Fresh overall</dt>
               <dd>{summary.fresh == null ? '—' : `${summary.fresh}%`}</dd>
             </div>
             <div className="stat">
               <dt>Average</dt>
               <dd>{summary.average == null ? '—' : `★ ${summary.average}`}</dd>
             </div>
-            <div className="stat">
-              <dt>Rewatches</dt>
-              <dd>{summary.rewatches}</dd>
-            </div>
           </dl>
-          <p className="stat-note">
-            Fresh is the share of all your reviews rated {FRESH_AT} stars or more.
-            A title shows 🍅 when at least {FRESH_CUTOFF_PERCENT}% of its reviews are fresh,
-            and 🤢 when fewer are.
-          </p>
+          <div className="explainer">
+            <p>
+              <strong>How the score works.</strong> Every review of 4 or 5 stars is{' '}
+              <em>fresh</em>. A title shows 🍅 Fresh when at least {FRESH_CUTOFF}% of its
+              reviews are fresh, and 🤢 Rotten when fewer are. Titles with no reviews yet
+              have no score.
+            </p>
+          </div>
         </section>
       )}
 
-      <div className="card">
-        <h2>Find and filter</h2>
-        <div className="filters-row">
-          <div className="search-field">
-            <label htmlFor="query">Search titles</label>
-            <input
-              id="query"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="e.g. Severance"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="statusFilter">Status</label>
-            <select
-              id="statusFilter"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="typeFilter">Type</label>
-            <select
-              id="typeFilter"
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
-            >
-              <option value="">Movies and TV</option>
-              <option value="movie">Movies only</option>
-              <option value="tv">TV only</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="sortBy">Sort by</label>
-            <select id="sortBy" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-              {Object.entries(SORT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </div>
+      <div className="card controls">
+        <div className="search-field">
+          <label htmlFor="query">Find a title</label>
+          <input
+            id="query"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Try “Severance”"
+          />
+        </div>
+        <div>
+          <label htmlFor="typeFilter">Show</label>
+          <select id="typeFilter" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <option value="">Films and TV</option>
+            <option value="movie">Films only</option>
+            <option value="tv">TV only</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="sortBy">Sort by</label>
+          <select id="sortBy" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+            {Object.entries(SORT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
         </div>
       </div>
 
-      <form onSubmit={handleAddMedia} className="card">
+      <form onSubmit={handleAddTitle} className="card title-form">
         <h2>Add a title</h2>
+        <p className="muted small">Anyone can add one. Check it is not already listed first.</p>
 
-        <label htmlFor="title">Title</label>
-        <input
-          id="title"
-          value={form.title}
-          onChange={(event) => setForm({ ...form, title: event.target.value })}
-          maxLength={200}
-          required
-        />
+        <div className="form-grid">
+          <div className="span-2">
+            <label htmlFor="title">Title</label>
+            <input
+              id="title"
+              value={titleForm.title}
+              onChange={(event) => setTitleForm({ ...titleForm, title: event.target.value })}
+              maxLength={200}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="type">Type</label>
+            <select id="type" value={titleForm.type} onChange={(event) => setTitleForm({ ...titleForm, type: event.target.value })}>
+              <option value="movie">Film</option>
+              <option value="tv">TV series</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="year">Year (optional)</label>
+            <input
+              id="year"
+              type="number"
+              min="1888"
+              max="2100"
+              value={titleForm.year}
+              onChange={(event) => setTitleForm({ ...titleForm, year: event.target.value })}
+            />
+          </div>
+          <div className="span-2">
+            <label htmlFor="synopsis">Short description (optional)</label>
+            <textarea
+              id="synopsis"
+              rows={2}
+              maxLength={500}
+              value={titleForm.synopsis}
+              onChange={(event) => setTitleForm({ ...titleForm, synopsis: event.target.value })}
+            />
+          </div>
+          <div className="span-2">
+            <label htmlFor="posterUrl">Poster image URL (optional)</label>
+            <input
+              id="posterUrl"
+              value={titleForm.posterUrl}
+              onChange={(event) => setTitleForm({ ...titleForm, posterUrl: event.target.value })}
+              placeholder="https://..."
+            />
+          </div>
+        </div>
 
-        <label htmlFor="type">Type</label>
-        <select
-          id="type"
-          value={form.type}
-          onChange={(event) => setForm({ ...form, type: event.target.value })}
-        >
-          <option value="movie">Movie</option>
-          <option value="tv">TV show</option>
-        </select>
-
-        <label htmlFor="mediaStatus">Status</label>
-        <select
-          id="mediaStatus"
-          value={form.status}
-          onChange={(event) => setForm({ ...form, status: event.target.value })}
-        >
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-
-        <label htmlFor="posterUrl">Poster URL (optional)</label>
-        <input
-          id="posterUrl"
-          value={form.posterUrl}
-          onChange={(event) => setForm({ ...form, posterUrl: event.target.value })}
-          placeholder="https://..."
-        />
-
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving...' : 'Add title'}
+        <button type="submit" disabled={savingTitle}>
+          {savingTitle ? 'Adding...' : 'Add to BingeBox'}
         </button>
       </form>
 
@@ -451,7 +469,7 @@ export default function App() {
       )}
 
       {status === 'ready' && rows.length === 0 && (
-        <p className="muted">Your library is empty. Add a title above.</p>
+        <p className="muted empty">Nothing here yet. Be the first to add a title above.</p>
       )}
 
       {status === 'ready' && rows.length > 0 && (
@@ -462,111 +480,122 @@ export default function App() {
       )}
 
       {status === 'ready' && rows.length > 0 && visibleRows.length === 0 && (
-        <p className="muted">Nothing matches these filters yet. Try a different search.</p>
+        <p className="muted empty">Nothing matches that search. Try a different word.</p>
       )}
 
       {status === 'ready' && visibleRows.length > 0 && (
         <ul className="list">
           {visibleRows.map((row) => (
             <li key={row.id} className="card ticket">
-              {row.posterUrl ? (
-                <img className="ticket-poster" src={row.posterUrl} alt="" />
-              ) : (
-                <div className="ticket-poster-placeholder" aria-hidden="true">
-                  {row.type === 'tv' ? 'TV' : row.title.charAt(0)}
-                </div>
-              )}
+              <Poster row={row} />
               <div className="ticket-perforation" aria-hidden="true"></div>
 
               <div className="ticket-body">
-                <div className="ticket-top">
-                  <h3>{row.title}</h3>
-                  <FreshBadge row={row} />
+                <div className="ticket-head">
+                  <div className="ticket-title">
+                    <h3>{row.title}</h3>
+                    <p className="ticket-meta">
+                      {row.year && <span>{row.year} · </span>}
+                      {row.type === 'tv' ? 'TV series' : 'Film'}
+                    </p>
+                  </div>
+                  <ScoreRing row={row} />
                 </div>
 
-                <div className="ticket-meta">
-                  {row.type === 'tv' ? 'TV' : 'Movie'}{' · '}
-                  <select
-                    className="status-select"
-                    aria-label={`Status of ${row.title}`}
-                    value={row.status}
-                    onChange={(event) => handleStatusChange(row, event.target.value)}
-                  >
-                    {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
-                    ))}
-                  </select>
-                </div>
+                {row.synopsis && <p className="synopsis">{row.synopsis}</p>}
 
-                <div className="ticket-meta">
+                <p className="ticket-stats">
                   {row.reviewCount === 0 ? (
-                    'Not reviewed yet'
+                    <span className="muted">Not reviewed yet</span>
                   ) : (
                     <>
-                      ★ {row.avgRating} average · {row.reviewCount}{' '}
-                      {row.reviewCount === 1 ? 'watch' : 'watches'}
-                      {row.reviewCount > 1 && <span className="rewatch-tag">↻ rewatched</span>}
+                      <span className="ticket-average">★ {row.avgRating}</span>{' '}
+                      <span className="muted">
+                        average from {row.reviewCount} {row.reviewCount === 1 ? 'review' : 'reviews'}
+                      </span>
                     </>
                   )}
-                </div>
+                </p>
 
                 <div className="ticket-actions">
                   <button onClick={() => toggleExpand(row.id)}>
-                    {expandedId === row.id ? 'Hide reviews' : 'Reviews'}
+                    {expandedId === row.id ? 'Hide reviews' : row.reviewCount === 0 ? 'Write the first review' : 'Read and write reviews'}
                   </button>
-                  <button onClick={() => handleDeleteMedia(row.id)}>Delete</button>
+                  <button className="link-button" onClick={() => handleDeleteMedia(row)}>
+                    Delete
+                  </button>
                 </div>
               </div>
 
               {expandedId === row.id && (
-                <div className="reviews-panel" style={{ gridColumn: '1 / -1' }}>
-                  <h4>Your reviews</h4>
+                <div className="reviews-panel">
+                  <h4>Reviews</h4>
 
                   {reviewsStatus === 'loading' && <p className="muted">Loading reviews...</p>}
 
+                  {reviewsStatus === 'error' && (
+                    <p className="muted">Could not load reviews. Close this and try again.</p>
+                  )}
+
                   {reviewsStatus === 'ready' && reviews.length === 0 && (
-                    <p className="muted">No reviews yet. Add one below, including on a rewatch.</p>
+                    <p className="muted">No reviews yet. Yours can be the first.</p>
                   )}
 
                   {reviewsStatus === 'ready' && reviews.length > 0 && (
-                    <ul className="list">
+                    <ul className="review-list">
                       {reviews.map((review) => (
                         <li key={review.id} className="review-entry">
-                          <span className="verdict" aria-hidden="true">
-                            {review.rating >= FRESH_AT ? '🍅' : '🤢'}
-                          </span>
-                          <Stars rating={review.rating} />{' '}
-                          <time dateTime={review.watchedAt}>
-                            {new Date(`${review.watchedAt}T00:00:00`).toLocaleDateString()}
+                          <div className="review-top">
+                            <span className="review-name">{review.reviewerName}</span>
+                            <span className="verdict" aria-hidden="true">
+                              {review.rating >= FRESH_AT ? '🍅' : '🤢'}
+                            </span>
+                            <Stars rating={review.rating} />
+                            <span className="review-word">{RATING_WORDS[review.rating]}</span>
+                          </div>
+                          <time className="review-date" dateTime={review.watchedAt}>
+                            Watched {new Date(`${review.watchedAt}T00:00:00`).toLocaleDateString()}
                           </time>
-                          {review.thoughts && <p>{review.thoughts}</p>}
-                          <button onClick={() => handleDeleteReview(review.id)}>Delete</button>
+                          {review.thoughts && <p className="review-text">{review.thoughts}</p>}
+                          <button className="link-button small" onClick={() => handleDeleteReview(review)}>
+                            Delete
+                          </button>
                         </li>
                       ))}
                     </ul>
                   )}
 
-                  <form onSubmit={handleAddReview}>
-                    <label htmlFor="rating">Rating, 1 to 5</label>
+                  <form onSubmit={handleAddReview} className="review-form">
+                    <h4>Write a review</h4>
+                    <p className="muted small">No account needed. Your name is shown with your review.</p>
+
+                    <label htmlFor="reviewerName">Your name</label>
                     <input
-                      id="rating"
-                      type="number"
-                      min="1"
-                      max="5"
-                      value={reviewForm.rating}
-                      onChange={(event) =>
-                        setReviewForm({ ...reviewForm, rating: event.target.value })
-                      }
+                      id="reviewerName"
+                      value={reviewerName}
+                      maxLength={40}
+                      onChange={(event) => setReviewerName(event.target.value)}
                       required
                     />
 
-                    <label htmlFor="thoughts">Thoughts</label>
+                    <label htmlFor="rating">Rating</label>
+                    <select
+                      id="rating"
+                      value={reviewForm.rating}
+                      onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}
+                    >
+                      {[5, 4, 3, 2, 1].map((value) => (
+                        <option key={value} value={value}>
+                          {'★'.repeat(value)} {RATING_WORDS[value]}
+                        </option>
+                      ))}
+                    </select>
+
+                    <label htmlFor="thoughts">Thoughts (optional)</label>
                     <textarea
                       id="thoughts"
                       value={reviewForm.thoughts}
-                      onChange={(event) =>
-                        setReviewForm({ ...reviewForm, thoughts: event.target.value })
-                      }
+                      onChange={(event) => setReviewForm({ ...reviewForm, thoughts: event.target.value })}
                       maxLength={2000}
                       rows={3}
                     />
@@ -576,13 +605,11 @@ export default function App() {
                       id="watchedAt"
                       type="date"
                       value={reviewForm.watchedAt}
-                      onChange={(event) =>
-                        setReviewForm({ ...reviewForm, watchedAt: event.target.value })
-                      }
+                      onChange={(event) => setReviewForm({ ...reviewForm, watchedAt: event.target.value })}
                     />
 
                     <button type="submit" disabled={savingReview}>
-                      {savingReview ? 'Saving...' : 'Add review'}
+                      {savingReview ? 'Posting...' : 'Post review'}
                     </button>
                   </form>
                 </div>
