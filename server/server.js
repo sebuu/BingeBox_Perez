@@ -196,7 +196,10 @@ app.use((request, response) => {
 
 app.use((error, request, response, next) => {
   console.error(error)
-  response.status(500).json({ error: 'Something went wrong on the server' })
+  // While developing, send the real reason back so the page can show it. In
+  // production the reason stays in the server log only.
+  const reason = process.env.NODE_ENV === 'production' ? '' : `: ${error.message}`
+  response.status(500).json({ error: `Something went wrong on the server${reason}` })
 })
 
 const port = process.env.PORT || 3000
