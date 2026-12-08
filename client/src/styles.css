@@ -256,3 +256,109 @@ button:disabled { opacity: .55; cursor: default; }
   h1 { font-size: 2.3rem; }
   .ticket-poster, .ticket-poster-placeholder { width: 64px; min-height: 96px; }
 }
+
+/* ---- search, sort and the library summary ---- */
+
+.search-field { flex: 1 1 100%; display: flex; flex-direction: column; gap: .3rem; }
+
+.result-count { margin: -.4rem 0 .9rem; font-size: .9rem; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: .6rem;
+  margin: 0 0 .4rem;
+}
+
+.stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .65rem .8rem;
+}
+
+.stat dt {
+  font-size: .72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.stat dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.8rem;
+  line-height: 1.1;
+  color: var(--gold);
+}
+
+.stat-note {
+  margin: .4rem 0 1.1rem;
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+/* ---- the fresh / rotten score on each ticket ---- */
+
+.fresh-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .15rem .55rem;
+  border: 1px solid;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 1.1rem;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+}
+
+.fresh-badge.is-fresh {
+  color: #ffb3a3;
+  border-color: #c4553f;
+  background: rgba(196, 85, 63, .15);
+}
+
+.fresh-badge.is-rotten {
+  color: #b9e3a0;
+  border-color: #5f8a3f;
+  background: rgba(95, 138, 63, .15);
+}
+
+.fresh-badge.fresh-none {
+  color: var(--muted);
+  border-style: dashed;
+  font-family: var(--body);
+  font-size: .78rem;
+  transform: none;
+}
+
+.status-select {
+  width: auto;
+  display: inline-block;
+  margin: 0 0 0 .2rem;
+  padding: .1rem .4rem;
+  font-size: .78rem;
+  color: var(--velvet);
+  border-color: var(--velvet);
+  background: transparent;
+}
+
+.rewatch-tag {
+  margin-left: .5rem;
+  color: var(--gold);
+  font-size: .78rem;
+}
+
+.review-entry .verdict { margin-right: .35rem; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
