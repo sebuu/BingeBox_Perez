@@ -8,11 +8,11 @@ TRUNCATE TABLE reviews RESTART IDENTITY CASCADE;
 TRUNCATE TABLE media RESTART IDENTITY CASCADE;
 
 INSERT INTO media (title, type, year, synopsis) VALUES
-  ('The Bear', 'tv', 2022, 'A fine-dining chef returns to Chicago to run his late brother''s sandwich shop.'),
-  ('Dune: Part Two', 'movie', 2024, 'Paul Atreides joins the Fremen and sets out on a path toward revenge and destiny.'),
-  ('Severance', 'tv', 2022, 'Office workers undergo a procedure that splits their work memories from their home lives.'),
-  ('Poor Things', 'movie', 2023, 'A woman brought back to life by a surgeon sets out to see the world on her own terms.'),
-  ('The Idea of You', 'movie', 2024, 'A single mother begins a relationship with a young pop star.');
+  ('Breaking Bad', 'tv', 2008, 'A high school chemistry teacher diagnosed with terminal cancer turns to manufacturing and selling methamphetamine to secure his family''s future.'),
+  ('The Hunger Games: Sunrise on the Reaping', 'movie', 2026, 'Set 24 years before the original trilogy, young Haymitch Abernathy is reaped to compete in the brutal 50th Hunger Games.'),
+  ('Interstellar', 'movie', 2014, 'A team of explorers travels through a wormhole in space in an attempt to ensure humanity''s survival as Earth becomes uninhabitable.'),
+  ('Project Hail Mary', 'movie', 2026, 'An astronaut wakes up from a coma on a spaceship with amnesia and must piece together his mission to save Earth from a dying sun.'),
+  ('Avengers: Doomsday', 'movie', 2026, 'Earth''s mightiest heroes unite to face a catastrophic multiversal threat led by Victor von Doom.');
 
 -- media_id values assume the inserts above ran in order, starting at 1
 -- (RESTART IDENTITY guarantees that on a fresh seed).
