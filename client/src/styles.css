@@ -528,6 +528,10 @@ button:disabled { opacity: .55; cursor: default; }
 
 .review-list { list-style: none; padding: 0; margin: .3rem 0 1rem; }
 
+/* When both the review list and the write form are open at once, this
+   keeps them from running into each other. */
+.reviews-section + .review-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--line); }
+
 .review-entry {
   padding: .7rem 0;
   border-bottom: 1px solid var(--line);
