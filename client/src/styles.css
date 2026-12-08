@@ -354,12 +354,120 @@ button:disabled { opacity: .55; cursor: default; }
 .ticket-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: .4rem 1.1rem;
+  justify-content: space-between;
+  gap: .45rem .65rem;
   margin-top: auto;
+  padding-top: .45rem;
   align-items: center;
 }
 
-.ticket-actions button:first-child { margin-top: .4rem; }
+.ticket-actions button {
+  margin-top: 0;
+}
+
+.review-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+
+/* ---- Mini Cinema Ticket-Stub Buttons ---- */
+
+.review-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding: .28rem .78rem;
+  border-radius: .22rem;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--fg);
+  overflow: hidden;
+  transition: transform .12s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+
+/* Semicircular ticket punch-holes on the left and right edges */
+.review-btn::before,
+.review-btn::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid currentColor;
+  transform: translateY(-50%);
+  pointer-events: none;
+  opacity: .55;
+}
+
+.review-btn::before {
+  left: -5px;
+}
+
+.review-btn::after {
+  right: -5px;
+}
+
+/* Adjust punch-hole fill when inside the expanded reviews panel */
+.reviews-panel .review-btn::before,
+.reviews-panel .review-btn::after {
+  background: var(--card-2);
+}
+
+.review-btn:hover {
+  transform: translateY(-1px);
+}
+
+.review-btn:active {
+  transform: translateY(0);
+}
+
+.review-btn-show {
+  border-color: rgba(232, 181, 74, .45);
+  color: var(--gold);
+  background:
+    linear-gradient(90deg, transparent 6px, rgba(232, 181, 74, .09) 6px, rgba(232, 181, 74, .09) calc(100% - 6px), transparent calc(100% - 6px));
+  box-shadow: inset 0 0 0 1px rgba(232, 181, 74, .12);
+}
+
+.review-btn-show:hover,
+.review-btn-show.is-active {
+  background: rgba(232, 181, 74, .2);
+  border-color: var(--gold);
+  color: #ffe094;
+  box-shadow: 0 2px 8px rgba(232, 181, 74, .18);
+}
+
+.review-btn-write {
+  border-color: rgba(164, 119, 224, .5);
+  color: #dfd0fa;
+  background:
+    linear-gradient(90deg, transparent 6px, rgba(164, 119, 224, .12) 6px, rgba(164, 119, 224, .12) calc(100% - 6px), transparent calc(100% - 6px));
+  box-shadow: inset 0 0 0 1px rgba(164, 119, 224, .14);
+}
+
+.review-btn-write:hover,
+.review-btn-write.is-active {
+  background: rgba(164, 119, 224, .25);
+  border-color: var(--velvet);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(164, 119, 224, .22);
+}
+
+.compact-btn {
+  padding: .24rem .68rem;
+  font-size: .7rem;
+}
 
 /* ---- the score ring ---- */
 
