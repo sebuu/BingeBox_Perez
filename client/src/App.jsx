@@ -170,9 +170,14 @@ export default function App() {
   const [titleForm, setTitleForm] = useState(EMPTY_TITLE_FORM)
   const [savingTitle, setSavingTitle] = useState(false)
 
-  const [expandedId, setExpandedId] = useState(null)
+  // Showing the review list and writing a new review are independent: a
+  // card can have either one open, both, or neither. Each is tracked by its
+  // own id, since only one card's list and one card's form are open at a time.
+  const [openReviewsId, setOpenReviewsId] = useState(null)
   const [reviews, setReviews] = useState([])
   const [reviewsStatus, setReviewsStatus] = useState('ready') // loading | ready | error
+
+  const [openFormId, setOpenFormId] = useState(null)
   const [reviewForm, setReviewForm] = useState(EMPTY_REVIEW_FORM)
   const [reviewerName, setReviewerName] = useState(readSavedName)
   const [savingReview, setSavingReview] = useState(false)
@@ -275,7 +280,8 @@ export default function App() {
 
     const previous = rows
     setRows(rows.filter((item) => item.id !== row.id))
-    if (expandedId === row.id) setExpandedId(null)
+    if (openReviewsId === row.id) setOpenReviewsId(null)
+    if (openFormId === row.id) setOpenFormId(null)
     try {
       await deleteMedia(row.id)
     } catch (caught) {
@@ -284,13 +290,12 @@ export default function App() {
     }
   }
 
-  async function toggleExpand(id) {
-    if (expandedId === id) {
-      setExpandedId(null)
+  async function toggleReviews(id) {
+    if (openReviewsId === id) {
+      setOpenReviewsId(null)
       return
     }
-    setExpandedId(id)
-    setReviewForm(EMPTY_REVIEW_FORM)
+    setOpenReviewsId(id)
     setReviewsStatus('loading')
     try {
       setReviews(await listReviews(id))
@@ -301,6 +306,15 @@ export default function App() {
     }
   }
 
+  function toggleWriteForm(id) {
+    if (openFormId === id) {
+      setOpenFormId(null)
+      return
+    }
+    setOpenFormId(id)
+    setReviewForm(EMPTY_REVIEW_FORM)
+  }
+
   async function handleAddReview(event) {
     event.preventDefault()
     const name = reviewerName.trim()
@@ -309,7 +323,7 @@ export default function App() {
       return
     }
 
-    const mediaId = expandedId
+    const mediaId = openFormId
     setSavingReview(true)
     try {
       const created = await createReview(mediaId, {
@@ -319,7 +333,11 @@ export default function App() {
         watchedAt: reviewForm.watchedAt || undefined,
       })
       saveName(name)
-      setReviews([created, ...reviews])
+      // Only splice the new review into the visible list if that card's
+      // review list happens to be open too; the two panels are independent.
+      if (openReviewsId === mediaId) {
+        setReviews((current) => [created, ...current])
+      }
       setReviewForm(EMPTY_REVIEW_FORM)
       await refreshRow(mediaId)
     } catch (caught) {
@@ -332,7 +350,7 @@ export default function App() {
   async function handleDeleteReview(review) {
     if (!window.confirm(`Delete ${review.reviewerName}'s review?`)) return
 
-    const mediaId = expandedId
+    const mediaId = openReviewsId
     const previous = reviews
     setReviews(reviews.filter((item) => item.id !== review.id))
     try {
@@ -466,7 +484,7 @@ export default function App() {
             </select>
           </div>
           <div className="span-2">
-            <label htmlFor="synopsis">Short description</label>
+            <label htmlFor="synopsis">Short description (optional)</label>
             <textarea
               id="synopsis"
               rows={2}
@@ -476,7 +494,7 @@ export default function App() {
             />
           </div>
           <div className="span-2">
-            <label htmlFor="posterUrl">Poster image URL</label>
+            <label htmlFor="posterUrl">Poster image URL (optional)</label>
             <input
               id="posterUrl"
               value={titleForm.posterUrl}
@@ -549,10 +567,16 @@ export default function App() {
                 <div className="ticket-actions">
                   <div className="review-actions">
                     <button
-                      className={`review-btn review-btn-show${expandedId === row.id ? ' is-active' : ''}`}
-                      onClick={() => toggleExpand(row.id)}
+                      className={`review-btn review-btn-show${openReviewsId === row.id ? ' is-active' : ''}`}
+                      onClick={() => toggleReviews(row.id)}
                     >
-                      {expandedId === row.id ? 'Hide reviews' : row.reviewCount === 0 ? 'Write the first review' : 'Read and write reviews'}
+                      {openReviewsId === row.id ? 'Hide reviews' : 'Show reviews'}
+                    </button>
+                    <button
+                      className={`review-btn review-btn-write${openFormId === row.id ? ' is-active' : ''}`}
+                      onClick={() => toggleWriteForm(row.id)}
+                    >
+                      {openFormId === row.id ? 'Cancel' : row.reviewCount === 0 ? 'Write the first review' : 'Write a review'}
                     </button>
                     <button className="review-btn compact-btn" onClick={() => handleSetPoster(row)}>
                       {row.posterUrl ? 'Change poster' : 'Add poster'}
@@ -564,90 +588,96 @@ export default function App() {
                 </div>
               </div>
 
-              {expandedId === row.id && (
+              {(openReviewsId === row.id || openFormId === row.id) && (
                 <div className="reviews-panel">
-                  <h4>Reviews</h4>
+                  {openReviewsId === row.id && (
+                    <div className="reviews-section">
+                      <h4>Reviews</h4>
 
-                  {reviewsStatus === 'loading' && <p className="muted">Loading reviews...</p>}
+                      {reviewsStatus === 'loading' && <p className="muted">Loading reviews...</p>}
 
-                  {reviewsStatus === 'error' && (
-                    <p className="muted">Could not load reviews. Close this and try again.</p>
+                      {reviewsStatus === 'error' && (
+                        <p className="muted">Could not load reviews. Close this and try again.</p>
+                      )}
+
+                      {reviewsStatus === 'ready' && reviews.length === 0 && (
+                        <p className="muted">No reviews yet. Use "Write a review" to be the first.</p>
+                      )}
+
+                      {reviewsStatus === 'ready' && reviews.length > 0 && (
+                        <ul className="review-list">
+                          {reviews.map((review) => (
+                            <li key={review.id} className="review-entry">
+                              <div className="review-top">
+                                <span className="review-name">{review.reviewerName}</span>
+                                <span className="verdict" aria-hidden="true">
+                                  {review.rating >= FRESH_AT ? '🍅' : '🤢'}
+                                </span>
+                                <Stars rating={review.rating} />
+                              </div>
+                              <time className="review-date" dateTime={review.watchedAt}>
+                                Watched {new Date(`${review.watchedAt}T00:00:00`).toLocaleDateString()}
+                              </time>
+                              {review.thoughts && <p className="review-text">{review.thoughts}</p>}
+                              <button className="link-button small" onClick={() => handleDeleteReview(review)}>
+                                Delete
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   )}
 
-                  {reviewsStatus === 'ready' && reviews.length === 0 && (
-                    <p className="muted">No reviews yet. Yours can be the first.</p>
+                  {openFormId === row.id && (
+                    <form onSubmit={handleAddReview} className="review-form">
+                      <h4>Write a review</h4>
+                      <p className="muted small">No account needed. Your name is shown with your review.</p>
+
+                      <label htmlFor="reviewerName">Your name</label>
+                      <input
+                        id="reviewerName"
+                        value={reviewerName}
+                        maxLength={40}
+                        onChange={(event) => setReviewerName(event.target.value)}
+                        required
+                      />
+
+                      <label htmlFor="rating">Rating</label>
+                      <select
+                        id="rating"
+                        value={reviewForm.rating}
+                        onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}
+                      >
+                        {[5, 4, 3, 2, 1].map((value) => (
+                          <option key={value} value={value}>
+                            {'★'.repeat(value)} ({value})
+                          </option>
+                        ))}
+                      </select>
+
+                      <label htmlFor="thoughts">Thoughts (optional)</label>
+                      <textarea
+                        id="thoughts"
+                        value={reviewForm.thoughts}
+                        onChange={(event) => setReviewForm({ ...reviewForm, thoughts: event.target.value })}
+                        maxLength={2000}
+                        rows={3}
+                      />
+
+                      <label htmlFor="watchedAt">Date watched (optional, defaults to today)</label>
+                      <input
+                        id="watchedAt"
+                        type="date"
+                        value={reviewForm.watchedAt}
+                        onChange={(event) => setReviewForm({ ...reviewForm, watchedAt: event.target.value })}
+                      />
+
+                      <button className="review-btn review-btn-write" type="submit" disabled={savingReview}>
+                        {savingReview ? 'Posting...' : 'Post review'}
+                      </button>
+                    </form>
                   )}
-
-                  {reviewsStatus === 'ready' && reviews.length > 0 && (
-                    <ul className="review-list">
-                      {reviews.map((review) => (
-                        <li key={review.id} className="review-entry">
-                          <div className="review-top">
-                            <span className="review-name">{review.reviewerName}</span>
-                            <span className="verdict" aria-hidden="true">
-                              {review.rating >= FRESH_AT ? '🍅' : '🤢'}
-                            </span>
-                            <Stars rating={review.rating} />
-                          </div>
-                          <time className="review-date" dateTime={review.watchedAt}>
-                            Watched {new Date(`${review.watchedAt}T00:00:00`).toLocaleDateString()}
-                          </time>
-                          {review.thoughts && <p className="review-text">{review.thoughts}</p>}
-                          <button className="link-button small" onClick={() => handleDeleteReview(review)}>
-                            Delete
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <form onSubmit={handleAddReview} className="review-form">
-                    <h4>Write a review</h4>
-                    <p className="muted small">No account needed. Your name is shown with your review.</p>
-
-                    <label htmlFor="reviewerName">Your name</label>
-                    <input
-                      id="reviewerName"
-                      value={reviewerName}
-                      maxLength={40}
-                      onChange={(event) => setReviewerName(event.target.value)}
-                      required
-                    />
-
-                    <label htmlFor="rating">Rating</label>
-                    <select
-                      id="rating"
-                      value={reviewForm.rating}
-                      onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}
-                    >
-                      {[5, 4, 3, 2, 1].map((value) => (
-                        <option key={value} value={value}>
-                          {'★'.repeat(value)} ({value})
-                        </option>
-                      ))}
-                    </select>
-
-                    <label htmlFor="thoughts">Thoughts</label>
-                    <textarea
-                      id="thoughts"
-                      value={reviewForm.thoughts}
-                      onChange={(event) => setReviewForm({ ...reviewForm, thoughts: event.target.value })}
-                      maxLength={2000}
-                      rows={3}
-                    />
-
-                    <label htmlFor="watchedAt">Date watched (defaults to today)</label>
-                    <input
-                      id="watchedAt"
-                      type="date"
-                      value={reviewForm.watchedAt}
-                      onChange={(event) => setReviewForm({ ...reviewForm, watchedAt: event.target.value })}
-                    />
-
-                    <button className="review-btn review-btn-write" type="submit" disabled={savingReview}>
-                      {savingReview ? 'Posting...' : 'Post review'}
-                    </button>
-                  </form>
                 </div>
               )}
             </li>
